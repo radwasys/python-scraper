@@ -1,19 +1,46 @@
 import requests
 import os
+from bs4 import BeautifulSoup
+from urllib.parse import urljoin
 
 headers = {
     "user-agent" : "FlyRankInternshipA9/1.0 (https://github.com/radwasys/python-scraper)" 
 }
-url = "https://books.toscrape.com/catalogue/category/books/travel_2/index.html"
+url = "https://books.toscrape.com/catalogue/category/books_1/index.html"
 
-r = requests.get(url, timeout=5)
 
-if(r.status_code == 200):
-    if(os.path.exists("cache/catalogue-page-1.html")):
+def get_html(url, file_name):
+    if(os.path.exists(file_name)):
         print("CACHE HIT")
+        with open(file_name, "r") as f:
+            return f.read()
     else:
         print("FETCH")
-        with open("cache/catalogue-page-1.html", "w") as f:
-            f.write(r.text)
+        r = requests.get(url, timeout=5, headers=headers)
+        if(r.status_code == 200):
+            with open(file_name, "w") as f:
+                f.write(r.text)
+            return r.text
 
+book_links = []
+pages = ["cache/catalogue-page-1.html", 
+         "cache/catalogue-page-2.html",
+         "cache/catalogue-page-3.html"]
 
+all_book_urls = 0
+for page in pages:
+    html_text = get_html(url, page)
+    soup = BeautifulSoup(html_text, 'html.parser')
+
+    for book in soup.find_all("article", "product_pod"):
+        all_book_urls+=1
+        book_url = urljoin(url, book.div.a.get("href"))
+        if book_url not in book_links:
+            book_links.append(book_url)
+    
+    next_link = soup.find("li", "next").a.get("href")
+    url = urljoin(url, next_link) 
+
+print("catalogue pages=", len(pages))
+print("discovered=", all_book_urls)
+print("unique_urls=", len(book_links))
